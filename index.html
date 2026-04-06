@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="UTF-8">
-<title>🌸 Batch Image Warp/Polygon Crop Editor (with Background Compositing)</title>
+<title>🌸 批量图片拉伸/多边形裁剪编辑器 (带背景合成)</title>
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body { font-family: 'Nunito', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: linear-gradient(135deg, #ffd6e7, #ffb6c1); padding: 20px; min-height: 100vh; }
@@ -116,8 +116,8 @@ input:checked + .slider:before { transform: translateX(24px); }
 
   <div class="card">
     <div class="upload-header">
-      <h3>📁 Prepare Materials</h3>
-      <div class="upload-status" id="uploadStatus">No images selected</div>
+      <h3>📁 准备素材</h3>
+      <div class="upload-status" id="uploadStatus">当前未选择图片</div>
     </div>
     
     <div class="upload-grid">
@@ -127,7 +127,7 @@ input:checked + .slider:before { transform: translateX(24px); }
             <input type="checkbox" id="enableBgToggle">
             <span class="slider"></span>
           </label>
-          <label class="toggle-label" for="enableBgToggle">Enable background image</label>
+          <label class="toggle-label" for="enableBgToggle">启用背景图底板</label>
         </div>
         
         <div id="bgUploadSection" style="display: none; height: calc(100% - 40px);">
@@ -135,13 +135,13 @@ input:checked + .slider:before { transform: translateX(24px); }
             <input type="file" id="bgUpload" accept="image/jpeg,image/png">
             <div class="upload-icon">🖼️</div>
             <div class="upload-text">
-              <h4 id="bgUploadTitle">Upload background image</h4>
-              <p>The background size will be used as the final canvas</p>
+              <h4 id="bgUploadTitle">上传背景底图</h4>
+              <p>合成时将以背景尺寸为最终画布</p>
             </div>
           </label>
         </div>
         <div id="bgDisabledHint" style="color:#ffb6c1; font-size: 14px; margin-top: 10px;">
-          Enable to upload a background. Foreground images will be composited on top.
+          开启后可上传底图，前景图将合成在底图上。
         </div>
       </div>
 
@@ -150,49 +150,49 @@ input:checked + .slider:before { transform: translateX(24px); }
           <input type="file" id="imageUpload" accept="image/jpeg,image/png" multiple>
           <div class="upload-icon">🎀</div>
           <div class="upload-text">
-            <h4>Upload images to process</h4>
-            <p>Multi-select supported, batch apply same warp or crop</p>
+            <h4>上传需要处理的图片</h4>
+            <p>支持多选，批量应用相同的形变或裁剪</p>
           </div>
         </label>
       </div>
     </div>
 
     <div class="thumbnail-container" id="thumbnailContainer" style="display: none;">
-      <div class="thumbnail-title">Uploaded image queue:</div>
+      <div class="thumbnail-title">已上传图片队列：</div>
       <div class="thumbnails" id="thumbnailsBox"></div>
     </div>
   </div>
 
   <div class="card">
-    <h3>✨ Core Controls ✨</h3>
+    <h3>✨ 核心控制调节 ✨</h3>
     
     <div class="tool-panel">
       <div class="mode-switch-container">
-        <label class="mode-label active" id="lblModeStretch" title="Only supports strict 4-point perspective warp">
+        <label class="mode-label active" id="lblModeStretch" title="仅支持严格的4点透视形变">
           <input type="radio" name="editMode" value="stretch" checked>
-          🦄 4-Point Perspective Warp
+          🦄 任意四边拉伸
         </label>
         <label class="mode-label" id="lblModeCrop">
           <input type="radio" name="editMode" value="crop">
-          ✂️ Free Polygon Crop
+          ✂️ 多边形自由裁剪
         </label>
       </div>
 
       <div class="shape-controls">
         <div class="shape-group">
-          Shape:
+          模板:
           <select id="shapeTemplate">
-            <option value="rect">Default Rectangle (4 pts)</option>
-            <option value="diamond">Diamond (4 pts)</option>
-            <option value="triangle">Triangle (3 pts)</option>
-            <option value="pentagon">Pentagon (5 pts)</option>
-            <option value="hexagon">Hexagon (6 pts)</option>
-            <option value="star">Star (10 pts)</option>
-            <option value="custom">Custom Polygon</option>
+            <option value="rect">默认矩形 (4点)</option>
+            <option value="diamond">菱形 (4点)</option>
+            <option value="triangle">三角形 (3点)</option>
+            <option value="pentagon">正五边形 (5点)</option>
+            <option value="hexagon">正六边形 (6点)</option>
+            <option value="star">五角星 (10点)</option>
+            <option value="custom">自定义多边形</option>
           </select>
         </div>
         <div class="shape-group">
-          Points:
+          点数:
           <input type="number" id="pointCount" min="3" max="12" value="4">
         </div>
       </div>
@@ -207,22 +207,22 @@ input:checked + .slider:before { transform: translateX(24px); }
       
       <div class="numeric-controls" id="numericControlsBox"></div>
       
-      <p class="tip-text" id="dragTipText">Drag control points to freely adjust shape. Note: Perspective warp requires exactly 4 points. Other point counts will auto-switch to crop mode.</p>
+      <p class="tip-text" id="dragTipText">拖动控制点可自由调节形状。提示：透视拉伸严格需要4个点，其他点数将自动切换为裁剪模式。</p>
     </div>
   </div>
 
   <div class="card">
-    <h3>💖 Batch Export 💖</h3>
-    <div class="tip-text">Preview first to check results, then download all in HD when satisfied</div>
+    <h3>💖 批量导出 💖</h3>
+    <div class="tip-text">先一键预览核对效果，满意后再高清批量下载</div>
     <div class="preview-actions">
-      <a href="#" id="previewAllBtn" class="action-btn preview-btn">👁️ Preview All</a>
-      <a href="#" id="downloadAllBtn" class="action-btn download-all-btn">📥 Download All Results</a>
-      <a href="#" id="resetBtn" class="action-btn reset-btn">🔄 Reset Current Shape</a>
+      <a href="#" id="previewAllBtn" class="action-btn preview-btn">👁️ 一键预览效果</a>
+      <a href="#" id="downloadAllBtn" class="action-btn download-all-btn">📥 批量下载处理结果</a>
+      <a href="#" id="resetBtn" class="action-btn reset-btn">🔄 重置当前形状</a>
     </div>
 
     <div class="preview-container" id="previewContainer">
-      <h4>✨ Batch Processing Results Gallery ✨</h4>
-      <div id="previewLoading" class="loading-text">⏳ Generating previews... Please wait to prevent lag...</div>
+      <h4>✨ 批量处理效果画廊 ✨</h4>
+      <div id="previewLoading" class="loading-text">⏳ 正在努力生成预览中，为了防止卡顿请稍候片刻...</div>
       <div class="preview-gallery" id="previewGallery"></div>
     </div>
   </div>
@@ -246,7 +246,7 @@ let originalCanvasHeight = 300;
 let isDragging = false; 
 let dragPointIndex = null; 
 
-// ================= Initialize =================
+// ================= 初始化 =================
 document.addEventListener('DOMContentLoaded', function() {
   initUIListeners();
   
@@ -318,10 +318,10 @@ function checkModeCompatibility() {
     stretchLbl.classList.add('disabled');
     cropRadio.checked = true;
     setEditMode('crop');
-    document.getElementById('dragTipText').innerText = "Point count is not 4. Auto-locked to 【✂️ Free Crop】 mode.";
+    document.getElementById('dragTipText').innerText = "当前点数不为4，已自动锁定为【✂️ 自由裁剪】模式。";
   } else {
     stretchLbl.classList.remove('disabled');
-    document.getElementById('dragTipText').innerText = "Drag control points to freely adjust shape. Note: Perspective warp requires exactly 4 points.";
+    document.getElementById('dragTipText').innerText = "拖动控制点可自由调节形状。提示：透视拉伸严格需要4个点。";
   }
 }
 
@@ -413,7 +413,7 @@ function renderDynamicUI() {
     const group = document.createElement('div');
     group.className = 'corner-control-group';
     group.innerHTML = `
-      <div class="corner-title">📍 Vertex ${i + 1}</div>
+      <div class="corner-title">📍 顶点 ${i + 1}</div>
       <div class="coordinate-inputs">
         <div class="input-group">
           <label>X:</label>
@@ -500,7 +500,7 @@ function handleBgUpload(e) {
   reader.onload = function(evt) {
     backgroundImageObj = new Image();
     backgroundImageObj.onload = function() {
-      document.getElementById('bgUploadTitle').innerText = '✅ Background loaded';
+      document.getElementById('bgUploadTitle').innerText = '✅ 已加载背景图';
       updateCanvasSizeAndReset();
       clearPreviewGallery(); // 换底图后清空预览
     };
@@ -537,7 +537,7 @@ function handleImageUpload(e) {
 }
 
 function updateUploadUI() {
-  document.getElementById('uploadStatus').innerHTML = `Ready: <strong>${uploadedImages.length}</strong> image(s)`;
+  document.getElementById('uploadStatus').innerHTML = `已准备：<strong>${uploadedImages.length}</strong> 张处理图片`;
   const container = document.getElementById('thumbnailContainer');
   const box = document.getElementById('thumbnailsBox');
   container.style.display = uploadedImages.length > 0 ? 'block' : 'none';
@@ -580,7 +580,7 @@ function updateCanvasSizeAndReset() {
   applyTemplate(currentTemplate);
 }
 
-// ================= Core drawing algorithm =================
+// ================= 核心绘图算法 =================
 
 function redrawCanvas() {
   const canvas = document.getElementById('imageCanvas');
@@ -723,8 +723,8 @@ function bilinearInterpolate(x, y, width, height, data) {
   ];
 }
 
-// ================= Preview & download core logic =================
-// Extract common method for generating result image
+// ================= 预览与下载功能核心逻辑 =================
+// 抽离生成单张结果图的通用方法
 async function generateResultCanvas(imgData, ptsRatio, outWidth, outHeight) {
   const img = new Image();
   img.src = imgData.originalSrc;
@@ -773,8 +773,8 @@ function initButtons() {
   // 一键预览按钮
   document.getElementById('previewAllBtn').addEventListener('click', async function(e) {
     e.preventDefault();
-    if (uploadedImages.length === 0) return alert('请先Upload images to process！');
-    if (useBackground && !backgroundImageObj) return alert('Background mode is enabled. Please upload a background image!');
+    if (uploadedImages.length === 0) return alert('请先上传需要处理的图片！');
+    if (useBackground && !backgroundImageObj) return alert('你开启了底图模式，请上传一张背景图！');
     
     const container = document.getElementById('previewContainer');
     const gallery = document.getElementById('previewGallery');
@@ -819,8 +819,8 @@ function initButtons() {
   // 批量下载按钮
   document.getElementById('downloadAllBtn').addEventListener('click', async function(e) {
     e.preventDefault();
-    if (uploadedImages.length === 0) return alert('请先Upload images to process！');
-    if (useBackground && !backgroundImageObj) return alert('Background mode is enabled. Please upload a background image!');
+    if (uploadedImages.length === 0) return alert('请先上传需要处理的图片！');
+    if (useBackground && !backgroundImageObj) return alert('你开启了底图模式，请上传一张背景图！');
     
     const previewCanvas = document.getElementById('imageCanvas');
     const ptsRatio = points.map(p => ({ x: p.x / previewCanvas.width, y: p.y / previewCanvas.height }));
@@ -846,7 +846,7 @@ function initButtons() {
     }
     
     document.body.removeChild(link);
-    alert(`✅ Done! ${uploadedImages.length} image(s) processed and downloaded.`);
+    alert(`✅ 搞定！${uploadedImages.length} 张图片已全部处理并下载。`);
   });
   
   document.getElementById('resetBtn').addEventListener('click', function(e) {
