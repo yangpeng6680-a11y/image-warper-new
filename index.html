@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>🌸 Batch Image Warp/Polygon Crop Editor (with Background Compositing)</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Nunito', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: linear-gradient(135deg, #ffd6e7, #ffb6c1); padding: 20px; min-height: 100vh; }
+.container { max-width: 1200px; margin: 0 auto; }
+h1 { color: #ff6b9d; text-align: center; margin-bottom: 25px; font-weight: 700; font-size: 32px; text-shadow: 2px 2px 4px rgba(0,0,0,0.1); }
+/* 卡片样式 */
+.card { background: rgba(255, 255, 255, 0.9); border-radius: 20px; box-shadow: 0 8px 32px rgba(252, 108, 133, 0.3); padding: 25px; margin-bottom: 25px; backdrop-filter: blur(10px); border: 2px solid rgba(255, 182, 193, 0.3); }
+.card h3 { color: #ff6b9d; margin-bottom: 20px; font-weight: 600; font-size: 22px; display: flex; align-items: center; }
+.card h3::before { content: "🌸"; margin-right: 10px; font-size: 20px; }
+
+/* 背景与上传区域样式 */
+.upload-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px; }
+.upload-status { color: #ff6b9d; font-size: 14px; padding: 8px 16px; background-color: #ffeef2; border-radius: 16px; font-weight: 600; box-shadow: 0 2px 8px rgba(255,107,157,0.2); }
+.upload-grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
+@media(min-width: 768px) { .upload-grid { grid-template-columns: 1fr 1fr; } }
+
+.upload-area { border: 3px dashed #ffb6c1; border-radius: 16px; padding: 30px; text-align: center; cursor: pointer; transition: all 0.3s; background: rgba(255, 240, 245, 0.5); display: flex; flex-direction: column; justify-content: center; height: 100%; min-height: 180px;}
+.upload-area:hover { border-color: #ff6b9d; background-color: #fff5f8; transform: translateY(-2px); }
+.upload-area input { display: none; }
+.upload-icon { font-size: 40px; color: #ff6b9d; margin-bottom: 10px; }
+.upload-text h4 { color: #ff6b9d; font-weight: 600; font-size: 16px; margin-bottom: 6px; }
+.upload-text p { color: #ff9eb5; font-size: 13px; }
+
+/* 缩略图容器 */
+.thumbnail-container { background: #fff5f8; border-radius: 12px; padding: 15px; margin-top: 20px; border: 1px solid #ffeef2; }
+.thumbnail-title { font-size: 14px; color: #ff8aa7; margin-bottom: 10px; font-weight: 600; }
+.thumbnails { display: flex; flex-wrap: wrap; gap: 10px; max-height: 160px; overflow-y: auto; }
+.thumbnail-item { width: 60px; height: 60px; border-radius: 8px; object-fit: cover; border: 2px solid #ffb6c1; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+
+/* 背景控制区 */
+.bg-control-box { background: linear-gradient(135deg, #fff, #fff5f8); border: 2px solid #ffb6c1; border-radius: 16px; padding: 20px; height: 100%; }
+.toggle-container { display: flex; align-items: center; margin-bottom: 15px; }
+.switch { position: relative; display: inline-block; width: 50px; height: 26px; margin-right: 12px; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ffcce0; transition: .4s; border-radius: 26px; }
+.slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 4px; bottom: 4px; background-color: white; transition: .4s; border-radius: 50%; }
+input:checked + .slider { background-color: #ff6b9d; }
+input:checked + .slider:before { transform: translateX(24px); }
+.toggle-label { color: #ff6b9d; font-weight: 700; font-size: 16px; cursor: pointer; }
+
+/* 模式与形状面板 */
+.tool-panel { background: #fff5f8; border: 2px solid #ffeef2; border-radius: 16px; padding: 15px 20px; margin-bottom: 20px; display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; align-items: center; }
+.mode-switch-container { display: flex; gap: 10px; }
+.mode-label { cursor: pointer; display: flex; align-items: center; font-size: 15px; font-weight: 700; color: #ff6b9d; padding: 8px 16px; background: white; border: 2px solid #ffb6c1; border-radius: 10px; transition: all 0.3s; }
+.mode-label input { display: none; }
+.mode-label.active { background: linear-gradient(135deg, #ff6b9d, #ff8aa7); color: white; border-color: transparent; }
+.mode-label.disabled { opacity: 0.5; cursor: not-allowed; filter: grayscale(1); }
+
+.shape-controls { display: flex; align-items: center; gap: 15px; border-left: 2px dashed #ffb6c1; padding-left: 20px; }
+.shape-group { display: flex; align-items: center; gap: 8px; color: #ff6b9d; font-weight: 600; font-size: 15px;}
+.shape-group select, .shape-group input { padding: 6px 12px; border: 2px solid #ffb6c1; border-radius: 8px; font-family: inherit; color: #ff6b9d; outline: none; font-weight: 600; }
+.shape-group select:focus, .shape-group input:focus { border-color: #ff6b9d; }
+.shape-group input[type="number"] { width: 70px; }
+
+/* 调节区域样式 */
+.adjustment-container { display: flex; flex-direction: column; align-items: center; }
+.image-canvas-wrapper { position: relative; margin: 0 auto; max-width: 100%; box-shadow: 0 10px 30px rgba(255, 107, 157, 0.2); border-radius: 12px; }
+.canvas-container { position: relative; display: inline-block; }
+.image-canvas { display: block; background-color: #fff5f8; border-radius: 12px; }
+.transparent-bg { background-image: linear-gradient(45deg, #eee 25%, transparent 25%, transparent 75%, #eee 75%, #eee 100%), linear-gradient(45deg, #eee 25%, white 25%, white 75%, #eee 75%, #eee 100%); background-size: 20px 20px; background-position: 0 0, 10px 10px; }
+
+.control-point { position: absolute; width: 20px; height: 20px; border-radius: 50%; background-color: #ff6b9d; border: 3px solid white; cursor: move; box-shadow: 0 3px 8px rgba(255, 107, 157, 0.6); z-index: 10; transition: transform 0.2s, background-color 0.2s; transform: translate(-50%, -50%); display: flex; justify-content: center; align-items: center; font-size: 10px; color: white; font-weight: bold;}
+.control-point:hover { transform: translate(-50%, -50%) scale(1.3); }
+.control-point.dragging { background-color: #ff528a; box-shadow: 0 0 0 4px rgba(255, 107, 157, 0.3); }
+
+/* 数值调节面板 */
+.numeric-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 15px; margin-top: 25px; width: 100%; max-height: 250px; overflow-y: auto; padding: 10px;}
+.corner-control-group { background: #fff5f8; padding: 12px; border-radius: 12px; border: 2px solid #ffeef2; transition: all 0.3s; width: 160px;}
+.corner-control-group:hover { border-color: #ffb6c1; }
+.corner-title { color: #ff6b9d; font-weight: 600; margin-bottom: 8px; font-size: 14px; text-align: center; }
+.coordinate-inputs { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.input-group { display: flex; align-items: center; justify-content: space-between; }
+.input-group label { color: #ff8aa7; font-size: 13px; font-weight: 600; }
+.input-group input { width: 80px; padding: 6px; border: 2px solid #ffb6c1; border-radius: 6px; font-size: 13px; text-align: center; color: #ff6b9d; font-weight: bold; }
+
+/* 预览和操作按钮 */
+.preview-actions { display: flex; justify-content: center; gap: 18px; margin-top: 25px; flex-wrap: wrap; }
+.action-btn { display: inline-flex; align-items: center; justify-content: center; padding: 14px 28px; border-radius: 14px; text-decoration: none; font-size: 16px; font-weight: 700; transition: all 0.3s; min-width: 160px; border: none; cursor: pointer; }
+.preview-btn { background: linear-gradient(135deg, #a18cd1, #fbc2eb); color: white; box-shadow: 0 6px 16px rgba(161, 140, 209, 0.4); }
+.preview-btn:hover { background: linear-gradient(135deg, #8f7ac2, #ebb2e3); transform: translateY(-3px); box-shadow: 0 8px 20px rgba(161, 140, 209, 0.5); }
+.download-all-btn { background: linear-gradient(135deg, #ff6b9d, #ff8aa7); color: white; box-shadow: 0 6px 16px rgba(255, 107, 157, 0.4); }
+.download-all-btn:hover { background: linear-gradient(135deg, #ff528a, #ff7595); transform: translateY(-3px); box-shadow: 0 8px 20px rgba(255, 107, 157, 0.5); }
+.reset-btn { background: linear-gradient(135deg, #fff, #ffeef2); color: #ff6b9d; box-shadow: 0 6px 16px rgba(255, 182, 193, 0.4); border: 2px solid #ffb6c1; }
+.reset-btn:hover { background: linear-gradient(135deg, #fff, #ffcce0); transform: translateY(-3px); box-shadow: 0 8px 20px rgba(255, 182, 193, 0.5); }
+.tip-text { color: #ff8aa7; font-size: 14px; text-align: center; padding: 10px; font-weight: 600; margin-top: 10px;}
+
+/* 预览画廊区 */
+.preview-container { margin-top: 25px; display: none; background: rgba(255, 255, 255, 0.6); border-radius: 16px; padding: 20px; border: 2px dashed #ffb6c1; }
+.preview-container h4 { color: #a18cd1; margin-bottom: 15px; text-align: center; font-size: 18px; font-weight: 700;}
+.preview-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 15px; }
+.preview-item { width: 100%; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); border: 3px solid white; transition: transform 0.3s; background: white; object-fit: contain;}
+.preview-item:hover { transform: scale(1.05); z-index: 10; position: relative; border-color: #fbc2eb;}
+.loading-text { text-align: center; color: #ff6b9d; font-weight: bold; padding: 20px; display: none; animation: pulse 1.5s infinite;}
+
+@keyframes pulse {
+  0% { opacity: 0.6; }
+  50% { opacity: 1; transform: scale(1.02); }
+  100% { opacity: 0.6; }
+}
+
+@media (max-width: 768px) {
+  .tool-panel { flex-direction: column; }
+  .shape-controls { border-left: none; border-top: 2px dashed #ffb6c1; padding-left: 0; padding-top: 15px; flex-direction: column;}
+  .action-btn { width: 100%; max-width: 280px; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🌸 批量图片拉伸/多边形裁剪编辑器 🌸</h1>
+
+  <div class="card">
+    <div class="upload-header">
+      <h3>📁 Prepare Materials</h3>
+      <div class="upload-status" id="uploadStatus">No images selected</div>
+    </div>
+    
+    <div class="upload-grid">
+      <div class="bg-control-box">
+        <div class="toggle-container">
+          <label class="switch">
+            <input type="checkbox" id="enableBgToggle">
+            <span class="slider"></span>
+          </label>
+          <label class="toggle-label" for="enableBgToggle">Enable background image</label>
+        </div>
+        
+        <div id="bgUploadSection" style="display: none; height: calc(100% - 40px);">
+          <label class="upload-area" for="bgUpload" id="bgUploadArea">
+            <input type="file" id="bgUpload" accept="image/jpeg,image/png">
+            <div class="upload-icon">🖼️</div>
+            <div class="upload-text">
+              <h4 id="bgUploadTitle">Upload background image</h4>
+              <p>The background size will be used as the final canvas</p>
+            </div>
+          </label>
+        </div>
+        <div id="bgDisabledHint" style="color:#ffb6c1; font-size: 14px; margin-top: 10px;">
+          Enable to upload a background. Foreground images will be composited on top.
+        </div>
+      </div>
+
+      <div>
+        <label class="upload-area" for="imageUpload" id="fgUploadArea">
+          <input type="file" id="imageUpload" accept="image/jpeg,image/png" multiple>
+          <div class="upload-icon">🎀</div>
+          <div class="upload-text">
+            <h4>Upload images to process</h4>
+            <p>Multi-select supported, batch apply same warp or crop</p>
+          </div>
+        </label>
+      </div>
+    </div>
+
+    <div class="thumbnail-container" id="thumbnailContainer" style="display: none;">
+      <div class="thumbnail-title">Uploaded image queue:</div>
+      <div class="thumbnails" id="thumbnailsBox"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>✨ Core Controls ✨</h3>
+    
+    <div class="tool-panel">
+      <div class="mode-switch-container">
+        <label class="mode-label active" id="lblModeStretch" title="Only supports strict 4-point perspective warp">
+          <input type="radio" name="editMode" value="stretch" checked>
+          🦄 4-Point Perspective Warp
+        </label>
+        <label class="mode-label" id="lblModeCrop">
+          <input type="radio" name="editMode" value="crop">
+          ✂️ Free Polygon Crop
+        </label>
+      </div>
+
+      <div class="shape-controls">
+        <div class="shape-group">
+          Shape:
+          <select id="shapeTemplate">
+            <option value="rect">Default Rectangle (4 pts)</option>
+            <option value="diamond">Diamond (4 pts)</option>
+            <option value="triangle">Triangle (3 pts)</option>
+            <option value="pentagon">Pentagon (5 pts)</option>
+            <option value="hexagon">Hexagon (6 pts)</option>
+            <option value="star">Star (10 pts)</option>
+            <option value="custom">Custom Polygon</option>
+          </select>
+        </div>
+        <div class="shape-group">
+          Points:
+          <input type="number" id="pointCount" min="3" max="12" value="4">
+        </div>
+      </div>
+    </div>
+
+    <div class="adjustment-container">
+      <div class="image-canvas-wrapper transparent-bg">
+        <div class="canvas-container" id="canvasContainer">
+          <canvas id="imageCanvas" class="image-canvas" width="400" height="300"></canvas>
+          </div>
+      </div>
+      
+      <div class="numeric-controls" id="numericControlsBox"></div>
+      
+      <p class="tip-text" id="dragTipText">Drag control points to freely adjust shape. Note: Perspective warp requires exactly 4 points. Other point counts will auto-switch to crop mode.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>💖 Batch Export 💖</h3>
+    <div class="tip-text">Preview first to check results, then download all in HD when satisfied</div>
+    <div class="preview-actions">
+      <a href="#" id="previewAllBtn" class="action-btn preview-btn">👁️ Preview All</a>
+      <a href="#" id="downloadAllBtn" class="action-btn download-all-btn">📥 Download All Results</a>
+      <a href="#" id="resetBtn" class="action-btn reset-btn">🔄 Reset Current Shape</a>
+    </div>
+
+    <div class="preview-container" id="previewContainer">
+      <h4>✨ Batch Processing Results Gallery ✨</h4>
+      <div id="previewLoading" class="loading-text">⏳ Generating previews... Please wait to prevent lag...</div>
+      <div class="preview-gallery" id="previewGallery"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ================= 全局状态 =================
+let uploadedImages = []; 
+let currentImageObj = null; 
+let backgroundImageObj = null; 
+let useBackground = false; 
+let editMode = 'stretch'; 
+
+let points = []; 
+let numPoints = 4;
+let currentTemplate = 'rect';
+
+let originalCanvasWidth = 400; 
+let originalCanvasHeight = 300;
+
+let isDragging = false; 
+let dragPointIndex = null; 
+
+// ================= Initialize =================
+document.addEventListener('DOMContentLoaded', function() {
+  initUIListeners();
+  
+  document.getElementById('bgUpload').addEventListener('change', handleBgUpload);
+  document.getElementById('imageUpload').addEventListener('change', handleImageUpload);
+  
+  setupDragAndDrop('fgUploadArea', document.getElementById('imageUpload'));
+  setupDragAndDrop('bgUploadArea', document.getElementById('bgUpload'));
+  
+  initButtons();
+  updateCanvasSizeAndReset();
+});
+
+function initUIListeners() {
+  document.querySelectorAll('input[name="editMode"]').forEach(radio => {
+    radio.addEventListener('change', function(e) {
+      if (this.parentElement.classList.contains('disabled')) {
+        e.preventDefault();
+        document.querySelector('input[value="crop"]').checked = true;
+        return;
+      }
+      setEditMode(e.target.value);
+    });
+  });
+
+  document.getElementById('shapeTemplate').addEventListener('change', function(e) {
+    currentTemplate = e.target.value;
+    applyTemplate(currentTemplate);
+  });
+
+  document.getElementById('pointCount').addEventListener('change', function(e) {
+    let val = parseInt(e.target.value);
+    if (val < 3) val = 3;
+    if (val > 12) val = 12;
+    e.target.value = val;
+    
+    document.getElementById('shapeTemplate').value = 'custom';
+    currentTemplate = 'custom';
+    numPoints = val;
+    
+    checkModeCompatibility();
+    generateRegularPolygon(numPoints);
+  });
+
+  document.getElementById('enableBgToggle').addEventListener('change', function(e) {
+    useBackground = e.target.checked;
+    document.getElementById('bgUploadSection').style.display = useBackground ? 'block' : 'none';
+    document.getElementById('bgDisabledHint').style.display = useBackground ? 'none' : 'block';
+    updateCanvasSizeAndReset();
+  });
+}
+
+function setEditMode(mode) {
+  editMode = mode;
+  document.querySelectorAll('.mode-label').forEach(lbl => lbl.classList.remove('active'));
+  if(mode === 'stretch') {
+    document.getElementById('lblModeStretch').classList.add('active');
+  } else {
+    document.getElementById('lblModeCrop').classList.add('active');
+  }
+  redrawCanvas();
+}
+
+function checkModeCompatibility() {
+  const stretchLbl = document.getElementById('lblModeStretch');
+  const cropRadio = document.querySelector('input[value="crop"]');
+
+  if (numPoints !== 4) {
+    stretchLbl.classList.add('disabled');
+    cropRadio.checked = true;
+    setEditMode('crop');
+    document.getElementById('dragTipText').innerText = "Point count is not 4. Auto-locked to 【✂️ Free Crop】 mode.";
+  } else {
+    stretchLbl.classList.remove('disabled');
+    document.getElementById('dragTipText').innerText = "Drag control points to freely adjust shape. Note: Perspective warp requires exactly 4 points.";
+  }
+}
+
+function applyTemplate(template) {
+  let pCount = 4;
+  switch(template) {
+    case 'rect': pCount = 4; break;
+    case 'diamond': pCount = 4; break;
+    case 'triangle': pCount = 3; break;
+    case 'pentagon': pCount = 5; break;
+    case 'hexagon': pCount = 6; break;
+    case 'star': pCount = 10; break;
+  }
+  
+  if (template !== 'custom') {
+    numPoints = pCount;
+    document.getElementById('pointCount').value = pCount;
+  }
+  
+  checkModeCompatibility();
+  generateRegularPolygon(numPoints, template);
+}
+
+function generateRegularPolygon(count, type = 'regular') {
+  const canvas = document.getElementById('imageCanvas');
+  points = [];
+  
+  let drawW = canvas.width * 0.8;
+  let drawH = canvas.height * 0.8;
+  if (currentImageObj) {
+    const scale = Math.min(canvas.width / currentImageObj.width, canvas.height / currentImageObj.height);
+    drawW = currentImageObj.width * scale;
+    drawH = currentImageObj.height * scale;
+  }
+
+  const cx = canvas.width / 2;
+  const cy = canvas.height / 2;
+
+  if (type === 'rect') {
+    points = [
+      {x: cx - drawW/2, y: cy - drawH/2},
+      {x: cx + drawW/2, y: cy - drawH/2},
+      {x: cx + drawW/2, y: cy + drawH/2},
+      {x: cx - drawW/2, y: cy + drawH/2}
+    ];
+  } else {
+    const radius = Math.min(drawW, drawH) / 2;
+    for (let i = 0; i < count; i++) {
+      let r = radius;
+      if (type === 'star' && i % 2 !== 0) {
+        r = radius * 0.4;
+      }
+      let angle = -Math.PI / 2 + (i * 2 * Math.PI / count);
+      points.push({
+        x: cx + r * Math.cos(angle),
+        y: cy + r * Math.sin(angle)
+      });
+    }
+  }
+  
+  renderDynamicUI();
+  redrawCanvas();
+}
+
+function renderDynamicUI() {
+  const container = document.getElementById('canvasContainer');
+  document.querySelectorAll('.control-point').forEach(el => el.remove());
+  
+  const numericBox = document.getElementById('numericControlsBox');
+  numericBox.innerHTML = '';
+
+  const canvas = document.getElementById('imageCanvas');
+
+  points.forEach((p, i) => {
+    const ptDiv = document.createElement('div');
+    ptDiv.className = 'control-point';
+    ptDiv.id = `point_${i}`;
+    ptDiv.innerText = i + 1; 
+    ptDiv.style.left = `${p.x}px`;
+    ptDiv.style.top = `${p.y}px`;
+    container.appendChild(ptDiv);
+
+    ptDiv.addEventListener('mousedown', function(e) {
+      isDragging = true;
+      dragPointIndex = i;
+      ptDiv.classList.add('dragging');
+    });
+
+    const group = document.createElement('div');
+    group.className = 'corner-control-group';
+    group.innerHTML = `
+      <div class="corner-title">📍 Vertex ${i + 1}</div>
+      <div class="coordinate-inputs">
+        <div class="input-group">
+          <label>X:</label>
+          <input type="number" id="input_x_${i}" value="${Math.round(p.x)}" min="0" max="${canvas.width}">
+        </div>
+        <div class="input-group">
+          <label>Y:</label>
+          <input type="number" id="input_y_${i}" value="${Math.round(p.y)}" min="0" max="${canvas.height}">
+        </div>
+      </div>
+    `;
+    numericBox.appendChild(group);
+
+    document.getElementById(`input_x_${i}`).addEventListener('input', (e) => updatePointFromInput(i, 'x', e.target.value));
+    document.getElementById(`input_y_${i}`).addEventListener('input', (e) => updatePointFromInput(i, 'y', e.target.value));
+  });
+}
+
+document.addEventListener('mousemove', function(e) {
+  if (!isDragging || dragPointIndex === null) return;
+  
+  const container = document.getElementById('canvasContainer');
+  const rect = container.getBoundingClientRect();
+  const canvas = document.getElementById('imageCanvas');
+  
+  let x = e.clientX - rect.left;
+  let y = e.clientY - rect.top;
+  
+  x = Math.max(0, Math.min(x, canvas.width));
+  y = Math.max(0, Math.min(y, canvas.height));
+  
+  points[dragPointIndex].x = x;
+  points[dragPointIndex].y = y;
+  
+  const ptDiv = document.getElementById(`point_${dragPointIndex}`);
+  ptDiv.style.left = `${x}px`;
+  ptDiv.style.top = `${y}px`;
+  
+  document.getElementById(`input_x_${dragPointIndex}`).value = Math.round(x);
+  document.getElementById(`input_y_${dragPointIndex}`).value = Math.round(y);
+  
+  redrawCanvas();
+});
+
+document.addEventListener('mouseup', function() {
+  if (isDragging && dragPointIndex !== null) {
+    document.getElementById(`point_${dragPointIndex}`).classList.remove('dragging');
+    isDragging = false;
+    dragPointIndex = null;
+  }
+});
+
+function updatePointFromInput(index, axis, val) {
+  let num = parseInt(val) || 0;
+  const canvas = document.getElementById('imageCanvas');
+  const max = axis === 'x' ? canvas.width : canvas.height;
+  
+  num = Math.max(0, Math.min(num, max));
+  points[index][axis] = num;
+  
+  document.getElementById(`point_${index}`).style[axis === 'x' ? 'left' : 'top'] = `${num}px`;
+  redrawCanvas();
+}
+
+function setupDragAndDrop(areaId, inputElement) {
+  const area = document.getElementById(areaId);
+  area.addEventListener('dragover', e => { e.preventDefault(); area.style.borderColor = '#ff6b9d'; area.style.backgroundColor = '#fff5f8'; });
+  area.addEventListener('dragleave', () => { area.style.borderColor = '#ffb6c1'; area.style.backgroundColor = 'rgba(255, 240, 245, 0.5)'; });
+  area.addEventListener('drop', e => {
+    e.preventDefault();
+    area.style.borderColor = '#ffb6c1';
+    area.style.backgroundColor = 'rgba(255, 240, 245, 0.5)';
+    if (e.dataTransfer.files.length > 0) {
+      inputElement.files = e.dataTransfer.files;
+      inputElement.dispatchEvent(new Event('change'));
+    }
+  });
+}
+
+function handleBgUpload(e) {
+  const file = e.target.files[0];
+  if (!file || !file.type.startsWith('image/')) return;
+  const reader = new FileReader();
+  reader.onload = function(evt) {
+    backgroundImageObj = new Image();
+    backgroundImageObj.onload = function() {
+      document.getElementById('bgUploadTitle').innerText = '✅ Background loaded';
+      updateCanvasSizeAndReset();
+      clearPreviewGallery(); // 换底图后清空预览
+    };
+    backgroundImageObj.src = evt.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function handleImageUpload(e) {
+  const files = e.target.files;
+  const validFiles = Array.from(files).filter(f => f.type.startsWith('image/'));
+  if (validFiles.length === 0) return;
+  
+  let loadedCount = 0;
+  validFiles.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = function(evt) {
+      uploadedImages.push({ id: Date.now()+Math.random(), name: file.name, originalSrc: evt.target.result });
+      
+      if (uploadedImages.length === 1 && !currentImageObj) {
+        currentImageObj = new Image();
+        currentImageObj.onload = updateCanvasSizeAndReset;
+        currentImageObj.src = evt.target.result;
+      }
+      
+      loadedCount++;
+      if (loadedCount === validFiles.length) {
+        updateUploadUI();
+        clearPreviewGallery(); // 上传新图后清空旧预览
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function updateUploadUI() {
+  document.getElementById('uploadStatus').innerHTML = `Ready: <strong>${uploadedImages.length}</strong> image(s)`;
+  const container = document.getElementById('thumbnailContainer');
+  const box = document.getElementById('thumbnailsBox');
+  container.style.display = uploadedImages.length > 0 ? 'block' : 'none';
+  
+  box.innerHTML = '';
+  uploadedImages.forEach(img => {
+    const el = document.createElement('img');
+    el.src = img.originalSrc;
+    el.className = 'thumbnail-item';
+    el.title = img.name;
+    box.appendChild(el);
+  });
+}
+
+function clearPreviewGallery() {
+  document.getElementById('previewContainer').style.display = 'none';
+  document.getElementById('previewGallery').innerHTML = '';
+}
+
+function updateCanvasSizeAndReset() {
+  const canvas = document.getElementById('imageCanvas');
+  const maxWidth = 500, maxHeight = 400;
+  let targetW = 400, targetH = 300;
+
+  if (useBackground && backgroundImageObj) {
+    targetW = backgroundImageObj.width; targetH = backgroundImageObj.height;
+  } else if (currentImageObj) {
+    targetW = currentImageObj.width; targetH = currentImageObj.height;
+  }
+
+  let width = targetW, height = targetH;
+  if (width > maxWidth) { height = height * (maxWidth / width); width = maxWidth; }
+  if (height > maxHeight) { width = width * (maxHeight / height); height = maxHeight; }
+
+  canvas.width = width;
+  canvas.height = height;
+  originalCanvasWidth = width;
+  originalCanvasHeight = height;
+
+  applyTemplate(currentTemplate);
+}
+
+// ================= Core drawing algorithm =================
+
+function redrawCanvas() {
+  const canvas = document.getElementById('imageCanvas');
+  const ctx = canvas.getContext('2d');
+  
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (useBackground && backgroundImageObj) {
+    ctx.drawImage(backgroundImageObj, 0, 0, canvas.width, canvas.height);
+  }
+
+  if (!currentImageObj || points.length === 0) return;
+
+  if (editMode === 'stretch' && points.length === 4) {
+    drawPerspectiveImage(ctx, currentImageObj, 
+      0, 0, canvas.width, 0, 0, canvas.height, canvas.width, canvas.height,
+      points[0].x, points[0].y, points[1].x, points[1].y, 
+      points[3].x, points[3].y, points[2].x, points[2].y
+    );
+  } else {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(points[0].x, points[0].y);
+    for(let i=1; i<points.length; i++) {
+      ctx.lineTo(points[i].x, points[i].y);
+    }
+    ctx.closePath();
+    ctx.clip(); 
+
+    const scale = Math.min(canvas.width / currentImageObj.width, canvas.height / currentImageObj.height);
+    const drawW = currentImageObj.width * scale;
+    const drawH = currentImageObj.height * scale;
+    const tlx = (canvas.width - drawW) / 2;
+    const tly = (canvas.height - drawH) / 2;
+    
+    ctx.drawImage(currentImageObj, tlx, tly, drawW, drawH);
+    ctx.restore();
+  }
+
+  ctx.strokeStyle = 'rgba(255, 107, 157, 0.8)';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(points[0].x, points[0].y);
+  for(let i=1; i<points.length; i++) {
+    ctx.lineTo(points[i].x, points[i].y);
+  }
+  ctx.closePath();
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function drawPerspectiveImage(ctx, img, 
+    srcX1, srcY1, srcX2, srcY2, srcX3, srcY3, srcX4, srcY4,
+    destX1, destY1, destX2, destY2, destX3, destY3, destX4, destY4) {
+  
+  const width = ctx.canvas.width;
+  const height = ctx.canvas.height;
+  
+  const offscreen = document.createElement('canvas');
+  offscreen.width = width; offscreen.height = height;
+  const offscreenCtx = offscreen.getContext('2d', { willReadFrequently: true });
+  offscreenCtx.drawImage(img, 0, 0, width, height);
+  const imgData = offscreenCtx.getImageData(0, 0, width, height);
+  const data = imgData.data;
+
+  const output = ctx.getImageData(0, 0, width, height);
+  const outData = output.data;
+
+  const minX = Math.max(0, Math.floor(Math.min(destX1, destX2, destX3, destX4)));
+  const maxX = Math.min(width, Math.ceil(Math.max(destX1, destX2, destX3, destX4)));
+  const minY = Math.max(0, Math.floor(Math.min(destY1, destY2, destY3, destY4)));
+  const maxY = Math.min(height, Math.ceil(Math.max(destY1, destY2, destY3, destY4)));
+
+  for (let y = minY; y < maxY; y++) {
+    for (let x = minX; x < maxX; x++) {
+      if (!pointInQuad(x, y, destX1, destY1, destX2, destY2, destX4, destY4, destX3, destY3)) continue;
+      const [u, v] = mapPointToUnitSquare(x, y, destX1, destY1, destX2, destY2, destX3, destY3, destX4, destY4);
+      const srcX = u * width, srcY = v * height;
+      const color = bilinearInterpolate(srcX, srcY, width, height, data);
+      const idx = (y * width + x) * 4;
+      
+      const srcAlpha = color[3] / 255;
+      const bgAlpha = outData[idx + 3] / 255;
+      const outAlpha = srcAlpha + bgAlpha * (1 - srcAlpha);
+
+      if (outAlpha > 0) {
+        outData[idx] = Math.round((color[0] * srcAlpha + outData[idx] * bgAlpha * (1 - srcAlpha)) / outAlpha);
+        outData[idx + 1] = Math.round((color[1] * srcAlpha + outData[idx + 1] * bgAlpha * (1 - srcAlpha)) / outAlpha);
+        outData[idx + 2] = Math.round((color[2] * srcAlpha + outData[idx + 2] * bgAlpha * (1 - srcAlpha)) / outAlpha);
+        outData[idx + 3] = Math.round(outAlpha * 255);
+      }
+    }
+  }
+  ctx.putImageData(output, 0, 0);
+}
+
+function pointInQuad(px, py, x1, y1, x2, y2, x3, y3, x4, y4) {
+  const cross = (ax, ay, bx, by) => ax * by - ay * bx;
+  const vec = (a, b) => [b[0]-a[0], b[1]-a[1]];
+  const p = [px, py], A = [x1, y1], B = [x2, y2], C = [x3, y3], D = [x4, y4];
+  const c1 = cross(vec(A,B)[0], vec(A,B)[1], vec(A,p)[0], vec(A,p)[1]);
+  const c2 = cross(vec(B,C)[0], vec(B,C)[1], vec(B,p)[0], vec(B,p)[1]);
+  const c3 = cross(vec(C,D)[0], vec(C,D)[1], vec(C,p)[0], vec(C,p)[1]);
+  const c4 = cross(vec(D,A)[0], vec(D,A)[1], vec(D,p)[0], vec(D,p)[1]);
+  return (c1 >= 0 && c2 >= 0 && c3 >= 0 && c4 >= 0) || (c1 <= 0 && c2 <= 0 && c3 <= 0 && c4 <= 0);
+}
+
+function mapPointToUnitSquare(x, y, x1, y1, x2, y2, x3, y3, x4, y4) {
+  let u = 0.5, v = 0.5;
+  for (let i = 0; i < 5; i++) {
+    const xu = (1 - v) * ((1 - u) * x1 + u * x2) + v * ((1 - u) * x3 + u * x4);
+    const yu = (1 - v) * ((1 - u) * y1 + u * y2) + v * ((1 - u) * y3 + u * y4);
+    const dxdu = (1 - v) * (x2 - x1) + v * (x4 - x3);
+    const dxdv = -(1 - u) * x1 - u * x2 + (1 - u) * x3 + u * x4;
+    const dydu = (1 - v) * (y2 - y1) + v * (y4 - y3);
+    const dydv = -(1 - u) * y1 - u * y2 + (1 - u) * y3 + u * y4;
+    const det = dxdu * dydv - dxdv * dydu;
+    if (Math.abs(det) < 1e-6) break;
+    const dx = x - xu, dy = y - yu;
+    u += (dx * dydv - dy * dxdv) / det;
+    v += (dy * dxdu - dx * dydu) / det;
+    if (u < 0) u = 0; if (u > 1) u = 1;
+    if (v < 0) v = 0; if (v > 1) v = 1;
+  }
+  return [u, v];
+}
+
+function bilinearInterpolate(x, y, width, height, data) {
+  const x1 = Math.floor(x), y1 = Math.floor(y);
+  const x2 = Math.min(x1 + 1, width - 1), y2 = Math.min(y1 + 1, height - 1);
+  const dx = x - x1, dy = y - y1;
+  const getP = (xi, yi) => { const i = (yi * width + xi) * 4; return [data[i], data[i+1], data[i+2], data[i+3]]; };
+  const c1 = getP(x1, y1), c2 = getP(x2, y1), c3 = getP(x1, y2), c4 = getP(x2, y2);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  return [
+    lerp(lerp(c1[0], c2[0], dx), lerp(c3[0], c4[0], dx), dy),
+    lerp(lerp(c1[1], c2[1], dx), lerp(c3[1], c4[1], dx), dy),
+    lerp(lerp(c1[2], c2[2], dx), lerp(c3[2], c4[2], dx), dy),
+    lerp(lerp(c1[3], c2[3], dx), lerp(c3[3], c4[3], dx), dy)
+  ];
+}
+
+// ================= Preview & download core logic =================
+// Extract common method for generating result image
+async function generateResultCanvas(imgData, ptsRatio, outWidth, outHeight) {
+  const img = new Image();
+  img.src = imgData.originalSrc;
+  await new Promise(resolve => img.onload = resolve);
+  
+  const outCanvas = document.createElement('canvas');
+  outCanvas.width = outWidth;
+  outCanvas.height = outHeight;
+  const outCtx = outCanvas.getContext('2d');
+  
+  if (useBackground && backgroundImageObj) {
+    outCtx.drawImage(backgroundImageObj, 0, 0, outWidth, outHeight);
+  }
+  
+  if (editMode === 'stretch' && points.length === 4) {
+    drawPerspectiveImage(outCtx, img,
+      0, 0, outWidth, 0, 0, outHeight, outWidth, outHeight,
+      ptsRatio[0].x*outWidth, ptsRatio[0].y*outHeight,
+      ptsRatio[1].x*outWidth, ptsRatio[1].y*outHeight,
+      ptsRatio[3].x*outWidth, ptsRatio[3].y*outHeight,
+      ptsRatio[2].x*outWidth, ptsRatio[2].y*outHeight
+    );
+  } else {
+    outCtx.save();
+    outCtx.beginPath();
+    outCtx.moveTo(ptsRatio[0].x*outWidth, ptsRatio[0].y*outHeight);
+    for(let j=1; j<ptsRatio.length; j++) {
+      outCtx.lineTo(ptsRatio[j].x*outWidth, ptsRatio[j].y*outHeight);
+    }
+    outCtx.closePath();
+    outCtx.clip();
+    
+    const scale = Math.min(outWidth / img.width, outHeight / img.height);
+    const drawW = img.width * scale;
+    const drawH = img.height * scale;
+    const tlx = (outWidth - drawW) / 2;
+    const tly = (outHeight - drawH) / 2;
+    
+    outCtx.drawImage(img, tlx, tly, drawW, drawH);
+    outCtx.restore();
+  }
+  return outCanvas;
+}
+
+function initButtons() {
+  // 一键预览按钮
+  document.getElementById('previewAllBtn').addEventListener('click', async function(e) {
+    e.preventDefault();
+    if (uploadedImages.length === 0) return alert('请先Upload images to process！');
+    if (useBackground && !backgroundImageObj) return alert('Background mode is enabled. Please upload a background image!');
+    
+    const container = document.getElementById('previewContainer');
+    const gallery = document.getElementById('previewGallery');
+    const loading = document.getElementById('previewLoading');
+
+    container.style.display = 'block';
+    gallery.innerHTML = '';
+    loading.style.display = 'block';
+    container.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+    // 让UI有时间渲染出 Loading 状态
+    await new Promise(resolve => setTimeout(resolve, 50));
+
+    const previewCanvas = document.getElementById('imageCanvas');
+    const ptsRatio = points.map(p => ({ x: p.x / previewCanvas.width, y: p.y / previewCanvas.height }));
+
+    let outWidth, outHeight;
+    if (useBackground && backgroundImageObj) {
+      outWidth = backgroundImageObj.width; outHeight = backgroundImageObj.height;
+    } else {
+      outWidth = currentImageObj.width; outHeight = currentImageObj.height;
+    }
+
+    // 批量生成并挂载到画廊
+    for (let i = 0; i < uploadedImages.length; i++) {
+      const outCanvas = await generateResultCanvas(uploadedImages[i], ptsRatio, outWidth, outHeight);
+      
+      const resImg = document.createElement('img');
+      // 预览图可以稍微压缩一点以提升显示速度
+      resImg.src = outCanvas.toDataURL('image/jpeg', 0.85); 
+      resImg.className = 'preview-item';
+      resImg.title = uploadedImages[i].name;
+      gallery.appendChild(resImg);
+
+      // 每处理一张稍微让出主线程，防止浏览器假死
+      await new Promise(resolve => setTimeout(resolve, 10)); 
+    }
+
+    loading.style.display = 'none';
+  });
+
+  // 批量下载按钮
+  document.getElementById('downloadAllBtn').addEventListener('click', async function(e) {
+    e.preventDefault();
+    if (uploadedImages.length === 0) return alert('请先Upload images to process！');
+    if (useBackground && !backgroundImageObj) return alert('Background mode is enabled. Please upload a background image!');
+    
+    const previewCanvas = document.getElementById('imageCanvas');
+    const ptsRatio = points.map(p => ({ x: p.x / previewCanvas.width, y: p.y / previewCanvas.height }));
+
+    const link = document.createElement('a');
+    document.body.appendChild(link);
+
+    let outWidth, outHeight;
+    if (useBackground && backgroundImageObj) {
+      outWidth = backgroundImageObj.width; outHeight = backgroundImageObj.height;
+    } else {
+      outWidth = currentImageObj.width; outHeight = currentImageObj.height;
+    }
+
+    for (let i = 0; i < uploadedImages.length; i++) {
+      const outCanvas = await generateResultCanvas(uploadedImages[i], ptsRatio, outWidth, outHeight);
+      
+      link.href = outCanvas.toDataURL('image/png', 1.0); // 坚持最高清输出
+      link.download = `合成_${uploadedImages[i].name.replace(/\.[^/.]+$/, "")}.png`;
+      link.click();
+      
+      await new Promise(resolve => setTimeout(resolve, 200));
+    }
+    
+    document.body.removeChild(link);
+    alert(`✅ Done! ${uploadedImages.length} image(s) processed and downloaded.`);
+  });
+  
+  document.getElementById('resetBtn').addEventListener('click', function(e) {
+    e.preventDefault();
+    applyTemplate(currentTemplate);
+    clearPreviewGallery();
+  });
+}
+</script>
+</body>
+</html>
